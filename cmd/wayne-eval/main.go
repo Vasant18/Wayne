@@ -28,6 +28,7 @@ import (
 	"github.com/Vasant18/wayne/eval"
 	"github.com/Vasant18/wayne/internal/providers"
 	"github.com/Vasant18/wayne/internal/version"
+	"github.com/Vasant18/wayne/internal/visible"
 	"github.com/Vasant18/wayne/llm"
 	"github.com/Vasant18/wayne/tool"
 	"github.com/Vasant18/wayne/tools/files"
@@ -81,21 +82,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	file, err := loadCases(*casesPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "wayne-eval:", err)
+		fmt.Fprintln(stderr, "wayne-eval:", visible.Text(err.Error()))
 		return 2
 	}
 	var live llm.Model
 	if *replayDir == "" && testModel == nil {
 		prov, err := providers.New(*providerName, *model, *effort, *baseURL, nil)
 		if err != nil {
-			fmt.Fprintln(stderr, "wayne-eval:", err)
+			fmt.Fprintln(stderr, "wayne-eval:", visible.Text(err.Error()))
 			return 2
 		}
 		live = prov.Model
 	}
 	if *recordDir != "" {
 		if err := os.MkdirAll(*recordDir, 0o755); err != nil {
-			fmt.Fprintln(stderr, "wayne-eval:", err)
+			fmt.Fprintln(stderr, "wayne-eval:", visible.Text(err.Error()))
 			return 1
 		}
 	}
@@ -148,7 +149,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	printReport(stdout, rep, *minPass)
 	failed := runErr != nil
 	if runErr != nil {
-		fmt.Fprintln(stderr, "wayne-eval:", runErr)
+		fmt.Fprintln(stderr, "wayne-eval:", visible.Text(runErr.Error()))
 	}
 	for _, c := range rep.Cases {
 		if c.Rate() < *minPass {
@@ -157,24 +158,24 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if *outPath != "" {
 		if err := writeJSON(*outPath, rep); err != nil {
-			fmt.Fprintln(stderr, "wayne-eval:", err)
+			fmt.Fprintln(stderr, "wayne-eval:", visible.Text(err.Error()))
 			failed = true
 		}
 	}
 	if *baselinePath != "" {
 		base, err := readReport(*baselinePath)
 		if err != nil {
-			fmt.Fprintln(stderr, "wayne-eval:", err)
+			fmt.Fprintln(stderr, "wayne-eval:", visible.Text(err.Error()))
 			return 1
 		}
 		regs := eval.Compare(base, rep, eval.Tolerance{})
 		for _, r := range regs {
-			fmt.Fprintf(stdout, "REGRESSION %s: %s\n", r.Case, r.What)
+			fmt.Fprintf(stdout, "REGRESSION %s: %s\n", visible.Line(r.Case), visible.Line(r.What))
 		}
 		if len(regs) > 0 {
 			failed = true
 		} else {
-			fmt.Fprintln(stdout, "no regressions against", *baselinePath)
+			fmt.Fprintln(stdout, "no regressions against", visible.Line(*baselinePath))
 		}
 	}
 	if failed {
@@ -197,13 +198,13 @@ func printReport(w io.Writer, rep *eval.Report, minPass float64) {
 		if c.Rate() < minPass {
 			mark = "FAIL"
 		}
-		fmt.Fprintf(w, "%-24s %-6s %6.1f %8d  %s\n", c.Name, fmt.Sprintf("%d/%d", c.Passed, c.Total), c.Steps, c.Tokens, mark)
+		fmt.Fprintf(w, "%-24s %-6s %6.1f %8d  %s\n", visible.Line(c.Name), fmt.Sprintf("%d/%d", c.Passed, c.Total), c.Steps, c.Tokens, mark)
 		for i, t := range c.Trials {
 			for _, f := range t.Failures {
-				fmt.Fprintf(w, "  trial %d: %s\n", i+1, f)
+				fmt.Fprintf(w, "  trial %d: %s\n", i+1, visible.Line(f))
 			}
 			if t.Error != "" {
-				fmt.Fprintf(w, "  trial %d: run error: %s\n", i+1, t.Error)
+				fmt.Fprintf(w, "  trial %d: run error: %s\n", i+1, visible.Line(t.Error))
 			}
 		}
 	}

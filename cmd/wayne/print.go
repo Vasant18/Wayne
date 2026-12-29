@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"golang.org/x/term"
 
 	"github.com/Vasant18/wayne"
+	"github.com/Vasant18/wayne/internal/visible"
 	"github.com/Vasant18/wayne/llm"
 )
 
@@ -40,12 +40,12 @@ func printer(w io.Writer, verbose bool) wayne.Observer {
 		switch e.Type {
 		case wayne.EventRunStart:
 			if e.Resumed {
-				fmt.Fprintf(w, "· resuming %s after step %d\n", e.RunID, e.Step)
+				fmt.Fprintf(w, "· resuming %s after step %d\n", safe(e.RunID), e.Step)
 			} else {
-				fmt.Fprintf(w, "· %s\n", e.RunID)
+				fmt.Fprintf(w, "· %s\n", safe(e.RunID))
 			}
 		case wayne.EventRecovered:
-			fmt.Fprintf(w, "  ↻ %s %s: %s\n", oneLine(e.Tool, 40), e.ToolUseID, e.Text)
+			fmt.Fprintf(w, "  ↻ %s %s: %s\n", oneLine(e.Tool, 40), safe(e.ToolUseID), safe(e.Text))
 		case wayne.EventModelCall:
 			fmt.Fprintf(w, "· step %d: thinking\n", e.Step)
 		case wayne.EventDelta:
@@ -81,7 +81,7 @@ func printer(w io.Writer, verbose bool) wayne.Observer {
 				fmt.Fprintf(w, "  model error: %s\n", safe(e.Error))
 				return
 			}
-			fmt.Fprintf(w, "  %s · %d in, %d cached, %d out · %s\n", e.StopReason,
+			fmt.Fprintf(w, "  %s · %d in, %d cached, %d out · %s\n", safe(string(e.StopReason)),
 				e.Usage.InputTokens, e.Usage.CacheReadTokens, e.Usage.OutputTokens, ms(e.DurationMS))
 		case wayne.EventCompact:
 			if e.Error != "" {
@@ -105,7 +105,7 @@ func printer(w io.Writer, verbose bool) wayne.Observer {
 				fmt.Fprintf(w, "    %s\n", oneLine(e.Output, termWidth(w)-5))
 			}
 		case wayne.EventRunEnd:
-			fmt.Fprintf(w, "· %s after %d steps · %d tokens · %s\n", e.Status, e.Step, e.Usage.Total(), ms(e.DurationMS))
+			fmt.Fprintf(w, "· %s after %d steps · %d tokens · %s\n", safe(string(e.Status)), e.Step, e.Usage.Total(), ms(e.DurationMS))
 		}
 	}
 }
@@ -133,7 +133,7 @@ func agentLine(w io.Writer, e wayne.Event, verbose bool) {
 			fmt.Fprintf(w, "%s  %s · %s\n", p, mark, oneLine(e.Output, width-10))
 		}
 	case wayne.EventRunEnd:
-		fmt.Fprintf(w, "%s%s after %d steps · %d tokens · %s\n", p, e.Status, e.Step, e.Usage.Total(), ms(e.DurationMS))
+		fmt.Fprintf(w, "%s%s after %d steps · %d tokens · %s\n", p, safe(string(e.Status)), e.Step, e.Usage.Total(), ms(e.DurationMS))
 	}
 }
 
@@ -250,32 +250,13 @@ const (
 	modelGutter   = "  │ "
 )
 
-// safe escapes control characters and bidi overrides. Model output and file
-// contents can carry terminal escape codes that redraw the screen, so
-// nothing from them reaches the terminal raw.
-func safe(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r == '\t':
-			b.WriteString("    ")
-		case unicode.IsControl(r), r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
-			fmt.Fprintf(&b, "\\u%04x", r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
+// safe escapes what a reader cannot see. Model output and file contents can
+// carry terminal escape codes that redraw the screen, so nothing from them
+// reaches the terminal raw.
+func safe(s string) string { return visible.Line(s) }
 
 // safeText is safe for multi-line output such as the final answer.
-func safeText(s string) string {
-	lines := strings.Split(s, "\n")
-	for i, l := range lines {
-		lines[i] = safe(l)
-	}
-	return strings.Join(lines, "\n")
-}
+func safeText(s string) string { return visible.Text(s) }
 
 func oneLine(s string, n int) string {
 	n = max(n, 10)

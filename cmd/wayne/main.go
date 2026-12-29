@@ -163,7 +163,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 1
 	}
 
-	fmt.Fprintf(stderr, "WAYNE · %s · %s · %d tools\n", prov.Name, ws.Dir(), reg.Len())
+	fmt.Fprintf(stderr, "WAYNE · %s · %s · %d tools\n", prov.Name, safe(ws.Dir()), reg.Len())
 	var res *wayne.Result
 	switch {
 	case *resumePath != "":
@@ -182,7 +182,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		defer j.Close()
 		if recs, _ := j.Records(); len(recs) > 0 {
-			fmt.Fprintf(stderr, "wayne: %s already holds run %s; continue it with -resume\n", *journalPath, recs[0].RunID)
+			fmt.Fprintf(stderr, "wayne: %s already holds run %s; continue it with -resume\n", safe(*journalPath), safe(recs[0].RunID))
 			return 2
 		}
 		res, err = engine.Run(ctx, task, wayne.WithJournal(j))
@@ -197,7 +197,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		fmt.Fprintln(stdout, safeText(strings.TrimSpace(res.Output)))
 	}
 	if err != nil && res.Status != wayne.StatusCanceled && *journalPath+*resumePath != "" {
-		fmt.Fprintf(stderr, "wayne: the run is journaled; continue it with: wayne -resume %s\n", *journalPath+*resumePath)
+		fmt.Fprintf(stderr, "wayne: the run is journaled; continue it with: wayne -resume %s\n", safe(*journalPath+*resumePath))
 	}
 	if err != nil {
 		var le *llm.Error

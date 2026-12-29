@@ -124,3 +124,18 @@ func TestVersionFlagPrintsTheBuild(t *testing.T) {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out.String(), errb.String())
 	}
 }
+
+func TestReportEscapesWhatCasesAndModelsSay(t *testing.T) {
+	bad := "x\u2800\u1d159\u200b\u202e\u2028\ufeff\r\x1b[2Jy"
+	rep := &eval.Report{Cases: []eval.CaseReport{{
+		Name: bad, Total: 1,
+		Trials: []eval.TrialReport{{Failures: []string{bad}, Error: bad}},
+	}}}
+	var out bytes.Buffer
+	printReport(&out, rep, 1)
+	for _, r := range []rune{0x2800, 0x1d159, 0x200b, 0x202e, 0x2028, 0xfeff, '\r', 0x1b} {
+		if strings.ContainsRune(out.String(), r) {
+			t.Errorf("the report holds U+%04X raw: %q", r, out.String())
+		}
+	}
+}
