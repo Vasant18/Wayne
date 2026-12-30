@@ -8,6 +8,9 @@ LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) \
 	-X $(MODULE)/internal/version.Commit=$(COMMIT) -X $(MODULE)/internal/version.Date=$(DATE)
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 
+# Archives name root as the owner, not the account that built them.
+TAR_OWNER := $(shell tar --version 2>/dev/null | grep -q GNU && echo --owner=root:0 --group=root:0 || echo --uid 0 --gid 0 --uname root --gname root --no-xattrs --no-mac-metadata)
+
 build:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/wayne ./cmd/wayne
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/wayne-eval ./cmd/wayne-eval
@@ -44,7 +47,7 @@ dist:
 			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/$$name/$$c ./cmd/$$c || exit 1; \
 		done; \
 		cp LICENSE README.md dist/$$name/; \
-		tar -C dist -czf dist/$$name.tar.gz $$name && rm -rf dist/$$name; \
+		COPYFILE_DISABLE=1 tar $(TAR_OWNER) -C dist -czf dist/$$name.tar.gz $$name && rm -rf dist/$$name; \
 	done
 	cd dist && shasum -a 256 *.tar.gz > SHA256SUMS
 
